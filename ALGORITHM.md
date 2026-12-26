@@ -1,17 +1,17 @@
 # How the strobogrammatic prime search works
 
-A **strobogrammatic prime** is a prime that looks the same after a 180° turn. This search looked for one longer than the 180,055-digit record that also reads the same backwards and in a mirror.
+A **strobogrammatic prime** is a prime that looks the same after a 180° turn. The goal was to find a prime with the same three symmetries as [Darren Bedwell’s 180,055-digit prime](https://t5k.org/primes/page.php?id=89907) and more digits.
 
-The program builds the symmetry into every candidate. It then rejects candidates as cheaply as it can: first by small divisors, then by a Fermat test on the CPU and the GPU. Only a candidate that survives both reaches the primality proof.
+The search built the symmetry into every candidate, removed multiples of small primes and split the survivors between CPU and GPU Fermat tests. Only a candidate that passed both the sieve and the Fermat test reached the proof stage. To check the result directly, see [Verify the prime](README.md#verify-the-prime).
 
 ## 1. Build the candidates
 
-1. Choose the length: **180,061 digits**, six more than the record. Longer numbers take longer to test and are slightly less likely to be prime, so the search stays just above the record.
+1. Choose **180,061 digits**, six more than Bedwell’s prime. Longer numbers take longer to test and are slightly less likely to be prime, so the search stays just above the record.
 2. Put a `1` at each end and fill the space between them with zeros.
 3. Center a 23-digit block on the middle digit. Choose the block’s middle digit and the 11 digits to its left from `0`, `1` and `8`, and mirror them onto the right.
 4. Call the result $N$.
 
-**Why only `0`, `1` and `8`?** A half-turn reverses the order of the digits and turns each digit upside down. `0`, `1` and `8` look the same upside down, so a palindrome made from them survives the turn. They also look the same in a mirror, so every candidate is tetradic and dihedral too, like the record it chases. Allowing `6` and `9` would add candidates. But a number that uses them reads differently backwards (`619` becomes `916`), so it would lose the other two symmetries.
+**Why only `0`, `1` and `8`?** A half-turn reverses the order of the digits and turns each digit upside down. `0`, `1` and `8` look the same upside down, so a palindrome made from them survives the turn. With a straight stroke for `1` and symmetric shapes for `0` and `8`, reflection across either axis also preserves every candidate. That makes each candidate **tetradic**. If it is prime, it is also a **dihedral prime** because all four views give that same prime. A strobogrammatic number that uses `6` and `9` can lose these reflection symmetries. For example, `619` survives a half-turn but reads `916` backwards.
 
 With $F=10^{90019}$ and the block’s value $c$, every candidate has the form
 
@@ -25,7 +25,7 @@ Twelve free digits give $3^{12}=531{,}441$ blocks. The all-zero block gives $10^
 
 The zeros make $N$ **sparse**, which pays off twice.
 
-- **Fast arithmetic.** In base $B=10^6$, $N=B^{30010}+C_wB^{15003}+1$, where $C_w=10c$ fills only four digits of base $B$. Reducing a product modulo $N$ then takes a few vector additions instead of another large multiplication.
+- **Fast arithmetic.** In base $B=10^6$, $N=B^{30010}+C_wB^{15003}+1$, where $C_w=10c$ fits in at most four digits of base $B$. Reducing a product modulo $N$ then takes a few vector additions instead of another large multiplication.
 - **A cheap proof.** Subtracting 1 gives $N-1=10^{90019}(10^{90041}+c)$. The factor $F=10^{90019}=2^{90019}5^{90019}$ is completely factored, and it is nearly as large as $\sqrt N$. Section 4 turns it into a proof.
 
 ## 2. Sieve the candidates
@@ -144,16 +144,16 @@ There is no carry into the next block, so $uv=H$ and $u+v=c$. But $c\approx8.1\c
 
 </details>
 
-### Two independent provers
+### Original proof runs
 
-A Python program using gmpy2 and a PARI/GP script each did the whole job on their own. Each rebuilt the digits and checked the symmetries, ran a BPSW test, and then ran the proof above.
+During the original search, a Python program using gmpy2 and a separate PARI/GP script each rebuilt the digits, checked the symmetries, ran a Baillie–PSW probable-prime test and completed the proof above.
 
 | Prover | BPSW | Proof | Time |
 | --- | --- | --- | ---: |
 | Python + gmpy2 | passed | proven, base 3 for $q=2$ and $q=5$ | 8.3 h |
 | PARI/GP | passed | proven, base 3 for $q=2$ and $q=5$ | 5.6 h |
 
-Both ran at the same time on the same machine while the CPU tester kept working. The search accepts a prime only when both report it proven.
+Both ran concurrently on the Apple M3 Max while the CPU tester kept working. The search accepted the result only after both proofs succeeded. These timings describe the original runs.
 
 ## 5. Check the search itself
 
@@ -164,18 +164,8 @@ A long run without a prime can mean bad luck or a bug. After about 7,200 tests w
 - **Testers at full size.** Each tester’s complete 180,061-digit result matched GMP’s, on a candidate the other tester had already tested. A full GPU batch of 64 matched GMP for its first 2,000 steps.
 - **Algebraic factors.** Only 13 blocks give numbers with an obvious algebraic factorization. For example, two `1`s placed symmetrically make $N$ a product of two numbers of the form $10^k+1$. The sieve had already removed all 13.
 
-The audit found one real defect before the prime appeared. PARI/GP’s default 8 MB stack was too small for the number’s digits, so the script now raises the limit. Without that fix, the PARI/GP proof would have crashed.
+The audit caught a stack limit before the prime appeared. The original PARI/GP script needed more than the default 8 MB to handle the decimal expansion, so the search used a larger stack.
 
-## Run the search yourself
+## Reproduce the proof
 
-On an Apple silicon Mac, build the programs with `bash build.sh`. Then sieve the candidates and start both testers. Each driver proves the first probable prime its tester finds, and the search stops once both proofs succeed.
-
-```bash
-mkdir run
-./strobo_sieve 180060 12 1e11 run/cands_1e11.txt 16
-caffeinate -is ./search.sh "$PWD/run" 180060 90019 cands_1e11.txt cpu 16 &
-caffeinate -is ./search.sh "$PWD/run" 180060 90019 cands_1e11.txt gpu 64 &
-python3 watch.py run
-```
-
-`watch.py` redraws the progress, the odds and the latest results every 30 seconds. Press Ctrl-C to close it; the search keeps running. `./stop.sh run` stops both testers and their drivers.
+The [optional Python check in the README](README.md#verify-the-prime) implements Section 4 directly. It checks the bound $H+1<c<F$ and uses a single large modular exponentiation for both order tests. You can run it without the original search programs or transcripts.
