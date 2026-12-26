@@ -81,4 +81,4 @@ This check implements the final proof directly. It skips the search and the prel
 
 ---
 
-[Related project · A 10,127-digit strobogrammatic emirp](https://github.com/JShweiri/strobogrammatic-emirp) · [A 495,044-digit reversible semiprime](https://github.com/JShweiri/emirpimes)
+[Related project · A 10,127-digit strobogrammatic emirp](https://github.com/JShweiri/strobogrammatic-emirp) · [A 500,031-digit reversible semiprime](https://github.com/JShweiri/emirpimes)
